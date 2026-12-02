@@ -1,8 +1,8 @@
 // Spam Buffer: evens out wave spam.
 //
-// While you spam in wave, the mod learns your rhythm: how long you hold and how long you let
-// go, from your last few clicks. A click that comes early compared with that rhythm is held
-// for a few physics steps (at most the "max delay" setting) so it reaches the game in rhythm.
+// While you spam in wave, the mod learns your spam speed from your last few clicks and makes
+// the spam symmetrical: every hold and every let-go aims for the same length. A click that
+// comes early for that is held for a few physics steps (at most the "max delay" setting).
 // A late click goes straight through, since nothing can make it earlier. Nothing else is
 // touched: no UI, no other game mode, nothing outside spam.
 #include <Geode/Geode.hpp>
@@ -18,7 +18,7 @@ using namespace geode::prelude;
 namespace {
     // the game runs 240 physics steps a second; every time here is in steps
     constexpr int SPAM_GAP = 24;  // clicks closer together than this (0.1 s) count as spam
-    constexpr size_t HISTORY = 4;  // how many recent holds / let-gos set your rhythm
+    constexpr size_t HISTORY = 6;  // how many recent holds and let-gos set your spam speed
 
     struct HeldClick {
         bool down;
@@ -29,13 +29,11 @@ namespace {
     bool injecting = false;       // a held click is being sent to the game right now
     int64_t lastClick = -1000;    // when your last click came
     int64_t lastApplied = -1000;  // when the game got (or will get) that click
-    std::deque<int> holds;        // your recent press -> release times during spam
-    std::deque<int> letGos;       // your recent release -> press times
+    std::deque<int> recent;       // your recent hold and let-go lengths during spam
     std::deque<HeldClick> held;   // clicks waiting for their step
 
     void forgetRhythm() {
-        holds.clear();
-        letGos.clear();
+        recent.clear();
     }
 
     int median(std::deque<int> values) {
@@ -43,17 +41,17 @@ namespace {
         return values[values.size() / 2];
     }
 
-    // How many steps to hold this click (0 = it goes through now). A press ends a let-go and
-    // a release ends a hold, so each is timed against the usual length of what it ends.
-    int delayFor(bool down) {
+    // How many steps to hold this click (0 = it goes through now). Holds and let-gos share one
+    // target length, so the spam comes out symmetrical.
+    int delayFor(bool) {
         int gap = static_cast<int>(tick - lastClick);
         if (gap > SPAM_GAP) {
             forgetRhythm();  // not spam (or a new spam): no rhythm yet
             return 0;
         }
-        auto& usual = down ? letGos : holds;
+        auto& usual = recent;
         int delay = 0;
-        if (usual.size() >= 2) {
+        if (usual.size() >= 3) {
             // one usual length after the previous click reached the game
             int64_t want = lastApplied + median(usual);
             int64_t maxDelay = std::clamp<int64_t>(Mod::get()->getSettingValue<int64_t>("max-delay"), 1, 8);
