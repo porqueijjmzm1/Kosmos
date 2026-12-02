@@ -9,7 +9,7 @@ on:
   push:
     branches: [main, ccr-b5c0153f-magtn3]
     tags: ['v*']
-    paths-ignore: ['docs/**', 'scripts/**', '.github/workflows/pages.yml', 'README.md']
+    paths-ignore: ['docs/**', 'scripts/**', '.github/workflows/pages.yml', 'README.md', 'spam-buffer/**', '.github/workflows/spam-buffer.yml']
 jobs:
   build:
     strategy:

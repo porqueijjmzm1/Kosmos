@@ -1,0 +1,64 @@
+name: Spam Buffer
+
+# Builds the Spam Buffer mod (spam-buffer/) for every platform and puts SpamBuffer.geode on the
+# "spam-buffer" pre-release. A pre-release is never "latest", so Kosmos's update check skips it.
+on:
+  push:
+    branches: [ccr-b5c0153f-magtn3, main]
+    paths: ["spam-buffer/**", ".github/workflows/spam-buffer.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+        - name: Windows
+          os: windows-latest
+        - name: Android32
+          os: ubuntu-latest
+          target: Android32
+        - name: Android64
+          os: ubuntu-latest
+          target: Android64
+        - name: macOS
+          os: macos-latest
+        - name: iOS
+          os: macos-latest
+          target: iOS
+    name: ${{ matrix.config.name }}
+    runs-on: ${{ matrix.config.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the mod
+        uses: geode-sdk/build-geode-mod@main
+        with:
+          sdk: given
+          path: spam-buffer
+          combine: true
+          target: ${{ matrix.config.target }}
+  package:
+    name: Package builds
+    runs-on: ubuntu-latest
+    needs: ['build']
+    permissions:
+      contents: write
+    steps:
+      - uses: geode-sdk/build-geode-mod/combine@main
+        id: build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Spam Buffer
+          path: ${{ steps.build.outputs.build-output }}
+      - name: Publish SpamBuffer.geode
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUT: ${{ steps.build.outputs.build-output }}
+        run: |
+          file=$(find "$OUT" -name '*.geode' | head -n 1)
+          test -n "$file"
+          cp "$file" SpamBuffer.geode
+          gh release delete spam-buffer --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          gh release create spam-buffer SpamBuffer.geode --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --latest=false --title "Spam Buffer" --notes "Spam Buffer for GD 2.2091 + Geode 6 (commit $GITHUB_SHA)"
