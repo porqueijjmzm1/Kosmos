@@ -1,12 +1,7 @@
-## What's new in v3.8.0
+## What's new in v4.0.1
 
-- **Timing meter**: a bar at the bottom of the screen in levels, like a rhythm game. Every click leaves a mark showing how many frames early it was (green: saved, blue: a training hint, orange: not saved because of the save rate), on time (the middle) or a click nothing could save (red, on the right). Turn it on in the new **Display** tab.
-- **Save map**: green marks on the progress bar wherever the buffer saved you in the level, next to the red death heatmap.
-- **Save rate per mode**: the **Frames** tab has a new **Frames / Save rate** switch, so cube, ship, wave and the rest can each have their own save rate.
-- **Floating button**: a Saturn button over the level that pauses and opens the menu. Drag it anywhere and it stays there; tapping it never makes you jump. On by default on phones.
-- **Profiles**: in the **Tools** tab, save up to 6 setups under a name, load them in one tap, and share them as a code (`KOSMOS1:...`) that friends can import from their clipboard.
-- **Report bug**: also in **Tools**. It copies the log and opens a GitHub issue with the details already filled in; just paste the log.
-- The menu has a new **Display** tab for everything you see and hear while playing, and the Tools tab now has room for its buttons.
+- **Geometry Dash 2.2091 and Geode 6**: Kosmos now runs on the new GD and Geode. This version needs GD 2.2091 and Geode 6; on the older GD, keep v3.8.0.
+- **No more small freeze when a click is saved**: the level memory is no longer written to disk in the middle of a run (now only on restart, pause and leaving the level), the save ding is loaded when you enter the level instead of on the first save, the save's meter mark, save map, ding and flash come one frame later, and the extra save check stays inside the click's time budget.
 
 ## Install
 
