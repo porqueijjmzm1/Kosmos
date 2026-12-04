@@ -2360,11 +2360,11 @@ namespace {
         }
     }
 
+    // v4.0.1: only marked here. It used to be written to disk every 10th change, in the middle
+    // of the run, right after a save worked (a small freeze, worst on phones); now it's written
+    // on a restart, a pause and when you leave the level.
     void memoryChanged() {
         memoryDirty = true;
-        if (++memoryUpdates % 10 == 0) {
-            saveMemory();
-        }
     }
 
     void creditPending() {
@@ -3779,6 +3779,8 @@ namespace {
         refreshSaveMap();
     }
 
+    void saveFeedback(int ticks, bool down);
+
     void noteSave(PlayLayer* layer, int ticks, bool down) {
         int t = static_cast<int>(std::lround(ticks / stepScale()));
         int pct = std::clamp(static_cast<int>(layer->getCurrentPercent()), 0, 100);
@@ -3787,8 +3789,18 @@ namespace {
             s->earlySum += t;
             ++s->savesAt[pct];
         }
-        meterMark(buf.train ? Mark::Hint : Mark::Saved, ticks, down);
         ++levelSaves[std::clamp(static_cast<int>(std::lround(layer->getCurrentPercent() * 10.f)), 0, 1000)];
+        // v4.0.1: what you see and hear of a save (meter mark, save map, ding, flash) comes on
+        // the next frame, so the click that needed the save isn't slowed down by it
+        queueInMainThread([ticks, down] { saveFeedback(ticks, down); });
+    }
+
+    void saveFeedback(int ticks, bool down) {
+        auto* layer = GameManager::get()->m_playLayer;
+        if (!layer) {
+            return;
+        }
+        meterMark(buf.train ? Mark::Hint : Mark::Saved, ticks, down);
         refreshSaveMap();
         // v2.56: a ding for every real save (training mode shows its hint instead)
         if (buf.saveDing && !buf.train) {
@@ -4774,8 +4786,10 @@ namespace {
                 }
                 return true;
             };
-            if (clickMs() < buf.budgetMs && !robust(saved)) {
-                for (int k = saved + 1; k <= std::min(maxDelay, saved + st(3)) && !clickOverTime(); ++k) {
+            // v4.0.1: only with time left, and it stops at the budget (it ran to 1.25x, on top of
+            // a search that had already used it all: the save's click took over a frame)
+            if (clickMs() < buf.budgetMs * 0.6 && !robust(saved)) {
+                for (int k = saved + 1; k <= std::min(maxDelay, saved + st(3)) && clickMs() < buf.budgetMs; ++k) {
                     SimEnd e;
                     int ret = scoreAt(k, target, &e);
                     if (ret >= target && robust(k)) {
@@ -7267,6 +7281,7 @@ class $modify(BufPauseLayer, PauseLayer) {
     void customSetup() {
         PauseLayer::customSetup();
         saveNow();  // v3.2: pausing
+        saveMemory();  // v4.0.1
         auto* top = CCSprite::create("saturn.png"_spr);
         top->setScale(0.62f);
         auto* sprite = CircleButtonSprite::create(top, CircleBaseColor::Blue, CircleBaseSize::Medium);
@@ -7754,6 +7769,8 @@ class $modify(BufPlayLayer, PlayLayer) {
         buf.rapid = 0;
         forgetPress();
         buf.owner = this;
+        // v4.0.1: the ding is loaded now, not from disk on the first save (that load froze the game)
+        FMODAudioEngine::sharedEngine()->preloadEffect("counter003.ogg");
         saveNow();  // v3.2: entering a level
         return true;
     }
@@ -7782,6 +7799,7 @@ class $modify(BufPlayLayer, PlayLayer) {
         benchFinish();
         benchNeedStart = true;
         endAttempt();
+        saveMemory();  // v4.0.1: the level memory goes to disk here, never mid-run
         buf.usedThisAttempt = false;
         // v2.84: same on a restart (R, checkpoints, practice): never start an attempt with the
         // game holding a button you already let go of
